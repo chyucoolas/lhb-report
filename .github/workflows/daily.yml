@@ -42,11 +42,13 @@ jobs:
           set -e
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git fetch --depth=1 origin data
-            # 显式 refspec 抓取后引用在 FETCH_HEAD，用 FETCH_HEAD 读取单快照文件
-            for f in $(git ls-tree --name-only FETCH_HEAD); do
+            # 只恢复根目录下的 *.json 快照文件；忽略 public/ 等目录条目
+            # （否则 git show FETCH_HEAD:public 会把目录条目写成同名文件，
+            #   后续 os.makedirs('public') 会报 FileExistsError）
+            for f in $(git ls-tree --name-only FETCH_HEAD | grep '\.json$' || true); do
               git show "FETCH_HEAD:$f" > "$f" 2>/dev/null || true
             done
-            echo "已从 data 分支恢复：$(git ls-tree --name-only FETCH_HEAD | tr '\n' ' ')"
+            echo "已从 data 分支恢复：$(git ls-tree --name-only FETCH_HEAD | grep '\.json$' | tr '\n' ' ')"
           else
             echo "无 data 分支，使用仓库内置种子数据（首次运行）"
           fi
@@ -73,10 +75,12 @@ jobs:
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # 只把 *.json 放进一个无父提交，强推覆盖 data 分支
+          # 只把「根目录」的 *.json 放进一个无父提交，强推覆盖 data 分支。
+          # 必须用 shell glob 展开，不能写 '*.json'（git pathspec 会连
+          # public/version.json 一起匹配，导致 data 分支混入目录条目）。
           git checkout --orphan data-tmp
           git rm -rf --cached . >/dev/null 2>&1 || true
-          git add -f '*.json'
+          git add -f -- *.json
           git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)" || echo "无可提交数据"
           git push -f origin HEAD:data
           echo "data 分支已更新为最新快照"
