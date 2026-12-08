@@ -69,16 +69,29 @@ def publish_to_dir(dst):
                 "stocks": sum(1 for r in raw["buys"] if r["date"] == days[-1])}
     except Exception:
         info = {"build": time.strftime("%Y-%m-%d %H:%M:%S")}
+    slim_days = None
     try:
         tmp = os.path.join(dst, ".index.html.tmp")
-        shutil.copyfile(src, tmp)
+        # 云端轻量版：裁剪到最近若干交易日，避免境外线路限速导致
+        # 25MB 大文件下载不完、表格一直空白。失败则回退完整报表。
+        try:
+            from slim_report import slim_html
+            _n, slim_days = slim_html(src, tmp)
+            print("\n[发布] 轻量版 %d 字符 / 最近 %d 个交易日" % (_n, slim_days))
+        except Exception as se:                              # noqa: BLE001
+            print("\n[发布] 轻量版生成失败，回退完整报表：%r" % (se,))
+            shutil.copyfile(src, tmp)
         os.replace(tmp, os.path.join(dst, "index.html"))
-        shutil.copyfile(src, os.path.join(dst, ".report.html.tmp"))
-        os.replace(os.path.join(dst, ".report.html.tmp"), os.path.join(dst, "report.html"))
+        shutil.copyfile(os.path.join(dst, "index.html"),
+                        os.path.join(dst, ".report.html.tmp"))
+        os.replace(os.path.join(dst, ".report.html.tmp"),
+                   os.path.join(dst, "report.html"))
+        if slim_days:
+            info["slim_days"] = slim_days
         with open(os.path.join(dst, "version.json"), "w", encoding="utf-8") as f:
             json.dump(info, f, ensure_ascii=False)
-        print("\n[发布] 已写入 %s（index.html %.1f MB，数据至 %s）"
-              % (dst, os.path.getsize(os.path.join(dst, "index.html")) / 1048576,
+        print("\n[发布] 已写入 %s（report.html %.2f MB，数据至 %s）"
+              % (dst, os.path.getsize(os.path.join(dst, "report.html")) / 1048576,
                  info.get("last", "?")))
         return True
     except Exception as e:                                  # noqa: BLE001
