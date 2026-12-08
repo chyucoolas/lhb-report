@@ -60,6 +60,9 @@ def publish_to_dir(dst):
     if not os.path.exists(src):
         print("\n[发布] 找不到 %s，跳过" % src)
         return False
+    # 防御：若 data 分支恢复步骤误把 public 写成同名文件，先删掉再建目录
+    if os.path.exists(dst) and not os.path.isdir(dst):
+        os.remove(dst)
     os.makedirs(dst, exist_ok=True)
     try:
         raw = json.load(open("kpl_lhb_raw.json", encoding="utf-8"))
