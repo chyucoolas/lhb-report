@@ -1,0 +1,41 @@
+# ---- 运行时产物 / 临时文件（不入库）----
+__pycache__/
+*.pyc
+*.pyo
+
+# 浏览器调试配置目录、日志、一次性脚本
+_edgeprof*/
+_*.js
+_*.txt
+_*.out
+*.log
+auto_update.log
+detail_*.log
+kpl_fill_recent.log
+*.zip
+
+# 个人工作记忆 / 本地编辑器目录
+.workbuddy/
+
+# 运行时状态文件
+.backfill_status
+_sync_stamp.txt
+_last_attempt.txt
+_auto_update.lock
+
+# 本地 Windows 计划任务批处理（云端不需要）
+*.bat
+
+# 生成的报表 HTML（云端每次重新生成，不入库，避免仓库被 24MB 大文件撑爆）
+龙虎榜游资席位追踪.html
+龙虎榜游资席位追踪_通达信嵌入版.html
+龙虎榜游资席位10日追踪.html
+龙虎榜游资席位10日追踪_通达信嵌入版.html
+public/
+
+# 通达信本地数据源（仅本机用）
+kpl_tick_from_tdx.py
+
+# 注意：以下 JSON 数据要入库作为「初始种子」，不要忽略：
+#   kpl_lhb_raw.json / kpl_sell_cache.json / kpl_kline_cache.json
+#   kpl_tick_cache.json / kaipanla_cache.json / kpl_ind_cache.json / kpl_quote_cache.json

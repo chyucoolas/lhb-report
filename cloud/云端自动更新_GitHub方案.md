@@ -1,0 +1,104 @@
+# 龙虎榜报表 · 纯云端自动更新（GitHub Actions 免费方案）
+
+目标：**电脑关机也能每天自动更新**，不需要服务器、不花钱。
+保留原链接：`https://workbuddy.link/p/Kpi0uhWpQiKXOIH7UQdV9z`
+
+---
+
+## 一、原理（为什么这样做）
+
+```
+GitHub 服务器（每天 20:35 自动跑，7×24）
+  └ 抓数据 → 生成报表 → 发布到 GitHub Pages（免费托管）
+                                    ↓
+workbuddy.link 固定外壳页（iframe 引用 GitHub Pages，只发布一次）
+```
+
+**为什么不能直接让云端发布到 workbuddy.link**：该发布走的是本机 WorkBuddy 的命名管道认证，
+云端机器调不到。所以用「外壳页 iframe」间接引用——外壳页只发布一次，之后内容由 GitHub 每天更新，
+本机再也不用开机。
+
+已实测：东财、同花顺、开盘啦接口从公网（含境外）均可访问，脚本无第三方依赖（纯标准库 + curl）。
+云端用 `--cloud` 模式只跑「增量更新 + 开盘啦题材 + 生成报表」三步，实测 **1.3 分钟**出报，
+跳过的行情快照/分时是增强项（报表里的实时行情由浏览器直连腾讯接口，不受影响）。
+
+---
+
+## 二、一次性部署（约 15 分钟，做完永久自动）
+
+### 1. 建一个公开的 GitHub 仓库
+
+- 登录 https://github.com → New repository
+- 名称随意，如 `lhb-report`
+- 可见性选 **Public**（私有仓库的 GitHub Pages 需付费；本项目数据都是公开市场数据）
+- **不要**勾选初始化 README / .gitignore（保持空仓库）
+
+### 2. 把本地项目推上去
+
+在本目录（`D:\WorkBuddy资料\股票`）执行，把地址换成你的仓库：
+
+```bash
+git init
+git add -A
+git commit -m "init: 龙虎榜报表"
+git branch -M main
+git remote add origin https://github.com/你的用户名/lhb-report.git
+git push -u origin main
+```
+> 首次推送约 84MB，稍慢。若提示要登录，用 GitHub 用户名 + Personal Access Token 作密码
+> （Settings → Developer settings → Tokens，勾 `repo` 权限）。
+
+### 3. 开启 GitHub Pages
+
+仓库 → **Settings → Pages** → Source 选 **GitHub Actions**（不是 "Deploy from a branch"）。
+
+### 4. 手动跑一次，确认成功
+
+仓库 → **Actions** → 左侧「龙虎榜日报表」 → 右侧 **Run workflow** → 绿色按钮。
+约 5~10 分钟后，`build` 和 `deploy` 两个任务都打勾即成功。
+
+访问 `https://你的用户名.github.io/lhb-report/report.html` 能看到报表就对了。
+
+### 5. 把 workbuddy.link 换成外壳页（关键最后一步）
+
+回到这台电脑（只需联一次网），执行：
+
+```bash
+python cloud/sync_wrapper.py 你的用户名.github.io/lhb-report
+```
+
+它会把固定外壳页发布到原链接，之后：
+- `https://workbuddy.link/p/Kpi0uhWpQiKXOIH7UQdV9z` → 外壳页 → GitHub 上的报表
+- 内容每天 20:35 由 GitHub 自动更新，**电脑关机也不影响**
+
+---
+
+## 三、日常运维
+
+| 做什么 | 怎么做 |
+|---|---|
+| 看有没有成功 | 仓库 Actions 页，最近一次 run 是否绿勾 |
+| 手动补跑一次 | Actions → Run workflow |
+| 看数据截止日 | 访问 `https://你的用户名.github.io/lhb-report/version.json` |
+| 改抓取时间 | 编辑 `.github/workflows/daily.yml` 里的 `cron`（UTC 时间，北京 20:35 = UTC 12:35） |
+
+`version.json` 里的 `last` 不是最近交易日，说明当天抓取失败（接口波动），手动 Run 一次即可。
+
+---
+
+## 四、已知限制（务必了解）
+
+| 项 | 说明 |
+|---|---|
+| 时效 | GitHub Actions 的定时任务可能延迟几分钟到半小时，偶尔高峰期跳过；错过可手动 Run 或等次日 |
+| 数据公开 | 仓库是 Public，数据（龙虎榜原始数据）所有人可见。若要私有，需改用付费云服务器方案 |
+| 抓取稳定性 | 境外 IP 访问国内财经接口，个别时段可能限流；失败会自动重试，但仍建议偶尔看一眼 Actions |
+| 集合竞价 9:20-9:26 | 数据源本身没有，云端和本地一样 |
+| 60 天无活动 | GitHub 会自动停用定时任务；本项目每天推送 data 分支，天然保持活跃，不会触发 |
+
+---
+
+## 五、如果哪天想回滚到本机方案
+
+本地计划任务仍在（`龙虎榜报表每日更新` / `开机补跑`）。停掉云端后，
+执行一次 `python sync_library.py` 即可把完整报表重新发布回原链接，恢复本机更新模式。

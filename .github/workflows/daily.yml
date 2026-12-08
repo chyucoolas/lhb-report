@@ -1,0 +1,98 @@
+name: 龙虎榜日报表
+
+# 每天北京时间 20:35（UTC 12:35）自动抓数据、生成报表、发布到 GitHub Pages。
+# 免费方案：公开仓库 + GitHub Actions + GitHub Pages，不需要服务器、不需要本机开机。
+#
+# 数据持久化：每天把最新 *.json 以「单快照」方式强推到独立 data 分支
+#   （每次都是无父提交，旧提交被 GC，仓库不会逐日膨胀）；
+#   同时这次推送也让仓库保持「有活动」，避免 GitHub 60 天无活动自动停用定时任务。
+#   首次运行即用仓库内置的种子数据增量，无需从零重建。
+
+on:
+  schedule:
+    - cron: '35 12 * * 1-5'      # UTC 12:35 = 北京 20:35，周一到周五
+  workflow_dispatch: {}           # 也可在 Actions 页面手动点「Run workflow」
+
+permissions:
+  contents: write                 # 写 data 分支
+  pages: write                    # 部署 Pages
+  id-token: write                 # Pages 部署所需
+
+concurrency:
+  group: lhb-daily
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai               # 让脚本按北京时间判断「预期交易日」
+  PYTHONIOENCODING: utf-8
+  PYTHONUTF8: '1'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码（含种子数据）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 恢复最新数据快照（data 分支）
+        run: |
+          set -e
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            # 显式 refspec 抓取后引用在 FETCH_HEAD，用 FETCH_HEAD 读取单快照文件
+            for f in $(git ls-tree --name-only FETCH_HEAD); do
+              git show "FETCH_HEAD:$f" > "$f" 2>/dev/null || true
+            done
+            echo "已从 data 分支恢复：$(git ls-tree --name-only FETCH_HEAD | tr '\n' ' ')"
+          else
+            echo "无 data 分支，使用仓库内置种子数据（首次运行）"
+          fi
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 更新数据并生成报表
+        run: |
+          set -e
+          if [ ! -s kpl_lhb_raw.json ]; then
+            echo "无本地数据，首次全量重建最近 250 个交易日…"
+            python update.py --days 250 --skip-sync --cloud --publish-dir public
+          else
+            python update.py --skip-sync --cloud --publish-dir public
+          fi
+          echo "--- 版本信息 ---"
+          cat public/version.json || true
+
+      - name: 保存数据快照到 data 分支（单提交强推）
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 只把 *.json 放进一个无父提交，强推覆盖 data 分支
+          git checkout --orphan data-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f '*.json'
+          git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)" || echo "无可提交数据"
+          git push -f origin HEAD:data
+          echo "data 分支已更新为最新快照"
+
+      - name: 打包 Pages 产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
