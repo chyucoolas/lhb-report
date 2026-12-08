@@ -33,6 +33,9 @@ _auto_update.lock
 龙虎榜游资席位10日追踪_通达信嵌入版.html
 public/
 
+# 外壳页生成物（sync_wrapper.py 每次重新生成，不入库）
+cloud/wrapper_out.html
+
 # 通达信本地数据源（仅本机用）
 kpl_tick_from_tdx.py
 

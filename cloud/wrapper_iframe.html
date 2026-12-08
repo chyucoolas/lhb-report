@@ -6,41 +6,31 @@
 <title>龙虎榜游资席位 · 追踪</title>
 <!--
   用途：workbuddy.link 上的固定外壳页，只发布一次，之后永不改动。
-  真正的报表由云服务器每天 20:30 自动生成，本页通过 iframe 引用它。
-  改 CLOUD 变量即可换服务器地址（必须是 https，否则浏览器会拦截混合内容）。
+  真正的报表由 GitHub Actions 每天自动生成并托管在 GitHub Pages，本页自动跳转过去。
+
+  重要：资料库发布通道会给 HTML 产物强制加 CSP「frame-src 'self'」，
+  禁止 iframe 加载跨源页面，因此这里不能用 <iframe>，只能用导航跳转。
+  外层分享页把本页放在 sandbox iframe 中，location.replace 会导航该 iframe 自身
+  （非 top-level），不受 sandbox 与 frame-src 限制。
 -->
+<script>
+  var CLOUD = "https://__CLOUD_HOST__/report.html";
+  try { window.location.replace(CLOUD); } catch (e) {}
+</script>
+<meta http-equiv="refresh" content="3;url=https://__CLOUD_HOST__/report.html">
 <style>
-  html,body{margin:0;padding:0;height:100%;background:#0b1220;overflow:hidden}
-  iframe{display:block;width:100%;height:100%;border:0;background:#0b1220}
-  #fb{display:none;position:fixed;inset:0;align-items:center;justify-content:center;
-      flex-direction:column;color:#c8d3e6;font:14px/1.8 -apple-system,"Microsoft YaHei",sans-serif;
-      text-align:center;padding:24px;background:#0b1220}
-  #fb a{color:#6ea8fe;word-break:break-all}
-  #fb .s{color:#7c8aa3;font-size:12.5px;margin-top:6px}
+  html,body{margin:0;height:100%;background:#0b1220;color:#c8d3e6;
+    font:15px/1.9 -apple-system,"Microsoft YaHei",sans-serif;
+    display:flex;align-items:center;justify-content:center;text-align:center}
+  a{color:#6ea8fe;word-break:break-all}
+  .s{color:#7c8aa3;font-size:12.5px;margin-top:8px}
 </style>
 </head>
 <body>
-<iframe id="f" title="龙虎榜游资席位追踪" referrerpolicy="no-referrer" allow="fullscreen"></iframe>
-<div id="fb">
-  <div style="font-size:16px;margin-bottom:8px">报表正在加载…</div>
-  <div>每天 20:30 前后服务器会重建一次（约 3~8 分钟），此时可能短暂不可用。</div>
-  <div class="s">长时间打不开请直接访问：<a id="lnk" href="#">—</a></div>
+<div>
+  <div>正在打开最新报表…</div>
+  <div class="s">每天 20:35 前后自动更新，重建期间可能短暂不可用。</div>
+  <div style="margin-top:14px"><a href="https://__CLOUD_HOST__/report.html">未自动跳转？点此打开报表</a></div>
 </div>
-<script>
-  var CLOUD = "https://__CLOUD_HOST__/report.html";
-  var d = new Date();
-  var stamp = d.getFullYear() + ("0"+(d.getMonth()+1)).slice(-2) + ("0"+d.getDate()).slice(-2);
-  var src = CLOUD + (CLOUD.indexOf("?") < 0 ? "?" : "&") + "d=" + stamp;
-  var f = document.getElementById('f');
-  f.src = src;
-  document.getElementById('lnk').href = src;
-  document.getElementById('lnk').textContent = CLOUD;
-  var loaded = false;
-  f.addEventListener('load', function(){ loaded = true;
-    document.getElementById('fb').style.display = 'none'; });
-  setTimeout(function(){
-    if (!loaded) document.getElementById('fb').style.display = 'flex';
-  }, 8000);
-</script>
 </body>
 </html>

@@ -11,12 +11,17 @@
 GitHub 服务器（每天 20:35 自动跑，7×24）
   └ 抓数据 → 生成报表 → 发布到 GitHub Pages（免费托管）
                                     ↓
-workbuddy.link 固定外壳页（iframe 引用 GitHub Pages，只发布一次）
+workbuddy.link 固定外壳页（自动跳转到 GitHub Pages，只发布一次）
 ```
 
 **为什么不能直接让云端发布到 workbuddy.link**：该发布走的是本机 WorkBuddy 的命名管道认证，
-云端机器调不到。所以用「外壳页 iframe」间接引用——外壳页只发布一次，之后内容由 GitHub 每天更新，
+云端机器调不到。所以用「外壳页跳转」间接引用——外壳页只发布一次，之后内容由 GitHub 每天更新，
 本机再也不用开机。
+
+> **重要（踩过的坑）**：资料库发布通道会给 HTML 产物强制加 CSP `frame-src 'self'`，
+> **禁止 iframe 加载跨源页面**。所以外壳页**不能用 `<iframe>`**（会白屏并报错），
+> 必须用 `location.replace()` 做导航跳转；顶层导航不受 `frame-src` 限制。
+> 已用无头浏览器实测：跳转后地址栏仍是原链接，页面正常显示云端报表。
 
 已实测：东财、同花顺、开盘啦接口从公网（含境外）均可访问，脚本无第三方依赖（纯标准库 + curl）。
 云端用 `--cloud` 模式只跑「增量更新 + 开盘啦题材 + 生成报表」三步，实测 **1.3 分钟**出报，
@@ -67,9 +72,14 @@ git push -u origin main
 python cloud/sync_wrapper.py 你的用户名.github.io/lhb-report
 ```
 
-它会把固定外壳页发布到原链接，之后：
-- `https://workbuddy.link/p/Kpi0uhWpQiKXOIH7UQdV9z` → 外壳页 → GitHub 上的报表
+它会把跳转式外壳页发布到原链接，之后：
+- `https://workbuddy.link/p/Kpi0uhWpQiKXOIH7UQdV9z` → 外壳页 → 自动跳转 → GitHub 上的报表
 - 内容每天 20:35 由 GitHub 自动更新，**电脑关机也不影响**
+
+> 脚本每次会重新生成 `cloud/wrapper_out.html` 并覆盖导入、重新发布，
+> 所以改了云端地址或外壳页模板后，重跑一次这条命令即可。
+> 已发布的旧版本会被浏览器缓存，若看到「文件已删除 / 页面无法访问」，
+> **Ctrl+F5 强制刷新**或用无痕窗口打开即可。
 
 ---
 
@@ -100,5 +110,7 @@ python cloud/sync_wrapper.py 你的用户名.github.io/lhb-report
 
 ## 五、如果哪天想回滚到本机方案
 
-本地计划任务仍在（`龙虎榜报表每日更新` / `开机补跑`）。停掉云端后，
-执行一次 `python sync_library.py` 即可把完整报表重新发布回原链接，恢复本机更新模式。
+本地计划任务（`龙虎榜报表每日更新` / `开机补跑`）和 WorkBuddy 兜底自动化在切换云端时
+已**全部停用**（_DISABLED / PAUSED，可恢复）。原因是它们每天会把完整报表重新发布到同一链接，
+覆盖掉跳转式外壳页。停掉云端后：把两个计划任务和自动化开回来，
+再执行一次 `python sync_library.py` 即可把完整报表重新发布回原链接，恢复本机更新模式。
