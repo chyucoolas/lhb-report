@@ -1,6 +1,6 @@
 name: 龙虎榜日报表
 
-# 每天北京时间 17:30（UTC 09:30）自动抓数据、生成报表、发布到 GitHub Pages。
+# 每天北京时间 18:30（UTC 10:30）自动抓数据、生成报表、发布到 GitHub Pages。
 # 免费方案：公开仓库 + GitHub Actions + GitHub Pages，不需要服务器、不需要本机开机。
 #
 # 数据持久化：每天把最新 *.json 以「单快照」方式强推到独立 data 分支
@@ -10,7 +10,7 @@ name: 龙虎榜日报表
 
 on:
   schedule:
-    - cron: '30 9 * * 1-5'       # UTC 09:30 = 北京 17:30，周一到周五
+    - cron: '30 10 * * 1-5'      # UTC 10:30 = 北京 18:30，周一到周五
   workflow_dispatch: {}           # 也可在 Actions 页面手动点「Run workflow」
 
 permissions:
