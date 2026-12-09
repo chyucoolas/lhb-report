@@ -59,6 +59,10 @@ jobs:
           python-version: '3.11'
 
       - name: 更新数据并生成报表
+        env:
+          # 「一键更新」按钮用的专用令牌（fine-grained，仅本仓库 Actions 读写）。
+          # 未配置时按钮自动降级为打开 GitHub Actions 页面，不影响发布。
+          LHB_UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
         run: |
           set -e
           if [ ! -s kpl_lhb_raw.json ]; then
