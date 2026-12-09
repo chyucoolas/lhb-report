@@ -35,6 +35,55 @@ UNMASK = (
     '<script>var _m=document.getElementById("slimLoad");if(_m)_m.remove();</script>'
 )
 
+# 云端「一键更新」按钮：仅注入到轻量版（本地完整报表不受影响）。
+# 令牌通过环境变量 LHB_UPDATE_TOKEN 在生成报表时写入，取自 GitHub Secrets。
+# 必须用「仅授权本仓库 Actions 读写」的 fine-grained token，切勿用高权限 classic token。
+UPDATE_TOKEN = os.environ.get("LHB_UPDATE_TOKEN", "").strip()
+UPDATE_SCRIPT = (
+    '<span class="fresh" id="cloudUpd" style="cursor:pointer;user-select:none" '
+    'title="触发云端重新抓数据，完成后自动刷新">🔄 一键更新</span>'
+    '<script>'
+    '(function(){'
+    'var anchor=document.getElementById("cloudUpd");'
+    'var tip=document.getElementById("freshTip");'
+    'if(anchor&&tip&&tip.parentNode)tip.parentNode.insertBefore(anchor,tip.nextSibling);'
+    'var TOKEN="__UPDATE_TOKEN__";'
+    'var API="https://api.github.com/repos/chyucoolas/lhb-report/actions/workflows/daily.yml/dispatches";'
+    'var WFPAGE="https://github.com/chyucoolas/lhb-report/actions/workflows/daily.yml";'
+    'var busy=false,POLL_MAX=45;'
+    'function stamp(){return Date.now();}'
+    'function getVer(cb){'
+    'fetch("version.json?t="+stamp(),{cache:"no-store"}).then(function(r){return r.json();})'
+    '.then(function(v){cb(v&&v.build||"");}).catch(function(){cb("");});}'
+    'function setTxt(s){if(anchor)anchor.textContent=s;}'
+    'function poll(old,n){'
+    'if(n>=POLL_MAX){setTxt("🔄 一键更新");busy=false;return;}'
+    'getVer(function(b){'
+    'if(b&&b!==old){setTxt("✅ 已更新，正在刷新…");location.reload();return;}'
+    'setTxt("⏳ 云端更新中 "+n*10+"s");'
+    'setTimeout(function(){poll(old,n+1);},10000);'
+    '});}'
+    'function run(){'
+    'if(busy)return;'
+    'if(!TOKEN||TOKEN.indexOf("github_pat_")!==0){'
+    'window.open(WFPAGE,"_blank");return;}'
+    'if(!confirm("触发云端重新抓数据？\\n约 2 分钟完成，页面会自动刷新。"))return;'
+    'busy=true;setTxt("⏳ 提交中…");'
+    'getVer(function(old){'
+    'fetch(API,{method:"POST",headers:{"Authorization":"Bearer "+TOKEN,'
+    '"Accept":"application/vnd.github+json","Content-Type":"application/json",'
+    '"X-GitHub-Api-Version":"2022-11-28"},body:JSON.stringify({ref:"main"})})'
+    '.then(function(r){if(r.status!==204)throw new Error("HTTP "+r.status);'
+    'setTxt("⏳ 已提交，等待生成…");setTimeout(function(){poll(old,1);},5000);})'
+    '.catch(function(e){setTxt("🔄 一键更新");busy=false;'
+    'alert("触发失败："+e.message+"\\n请到 GitHub Actions 页面手动运行。");'
+    'window.open(WFPAGE,"_blank");});'
+    '});}'
+    'if(anchor)anchor.addEventListener("click",run);'
+    '})();'
+    '</script>'
+).replace("__UPDATE_TOKEN__", UPDATE_TOKEN)
+
 
 def _find_blocks(h):
     out = {}
@@ -118,7 +167,7 @@ def slim_html(src, dst, keep=None):
                    h, count=1)
     if not n:
         raise ValueError("找不到 <body> 标签")
-    h = h.replace("</body>", UNMASK + "</body>", 1)
+    h = h.replace("</body>", UNMASK + UPDATE_SCRIPT + "</body>", 1)
 
     io.open(dst, "w", encoding="utf-8").write(h)
     return len(h), len(cut_days)
